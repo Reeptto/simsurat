@@ -1,0 +1,463 @@
+GUIDE TTE SIMSURAT
+Alur dan Cara Kerja Simulasi Tanda Tangan Elektronik (TTE)
+==========================================================
+
+1. Tujuan Fitur
+---------------
+Fitur TTE pada SimSurat digunakan untuk membuat simulasi tanda tangan elektronik pada surat keluar. Fitur ini bertujuan agar surat yang sudah disetujui oleh Koordinator Bidang dan Pimpinan dapat memiliki nomor surat resmi, kode TTE, QR Code verifikasi, dan file PDF final yang bisa diunduh oleh staff/bidang awal.
+
+Catatan penting:
+TTE pada SimSurat ini adalah simulasi TTE internal untuk kebutuhan sistem dan tugas akademik. TTE resmi pemerintah yang memiliki kekuatan hukum penuh membutuhkan integrasi dengan penyelenggara sertifikat elektronik resmi seperti BSrE/PSrE.
+
+
+2. Package yang Digunakan
+-------------------------
+Untuk membuat fitur TTE seperti contoh dokumen resmi, SimSurat menggunakan dua package utama:
+
+A. barryvdh/laravel-dompdf
+Fungsi:
+- Membuat file PDF dari Blade view Laravel.
+- Mengubah template HTML surat menjadi file PDF final.
+- Menyusun tampilan surat, nomor surat, tanggal, identitas pimpinan, kotak TTE, dan QR Code ke dalam satu dokumen PDF.
+
+Cara install:
+composer require barryvdh/laravel-dompdf
+
+Cara kerja sederhana:
+Blade HTML -> DomPDF -> File PDF
+
+Contoh:
+$pdf = Pdf::loadView('pdf.surat-keluar', [
+    'surat' => $surat,
+    'qrCode' => $qrCode,
+]);
+
+$pdf->save(storage_path('app/public/surat_keluar/final/surat-final.pdf'));
+
+
+B. simplesoftwareio/simple-qrcode
+Fungsi:
+- Membuat QR Code dari link atau kode unik.
+- QR Code digunakan untuk verifikasi keaslian surat.
+- Saat QR dipindai, pengguna diarahkan ke halaman verifikasi surat di sistem SimSurat.
+
+Cara install:
+composer require simplesoftwareio/simple-qrcode
+
+Cara kerja sederhana:
+Kode TTE / URL verifikasi -> Simple QR Code -> QR Code
+
+Contoh:
+$urlVerifikasi = url('/verifikasi-surat/' . $surat->tte_code);
+$qrCode = QrCode::size(100)->generate($urlVerifikasi);
+
+
+3. Kenapa Harus Pakai Dua Package?
+----------------------------------
+Dua package ini memiliki tugas yang berbeda.
+
+Dompdf:
+- Membuat PDF final surat.
+- Mengatur layout dokumen.
+- Menampilkan isi surat, nomor surat, tanggal, tanda tangan elektronik, dan QR Code.
+
+Simple QR Code:
+- Membuat QR Code.
+- QR Code berisi link verifikasi atau kode TTE.
+- QR Code kemudian dimasukkan ke dalam PDF yang dibuat Dompdf.
+
+Jadi alurnya:
+Pimpinan klik Setujui & Beri TTE
+-> Sistem generate nomor surat resmi
+-> Sistem generate kode TTE
+-> Simple QR Code membuat QR Code
+-> Dompdf membuat PDF final
+-> PDF disimpan ke storage
+-> Status surat menjadi resmi
+-> Staff bisa mengunduh surat final
+
+
+4. Alur Proses Surat Keluar dengan TTE
+--------------------------------------
+Alur sistem yang digunakan:
+
+1. Staff/Bidang Awal melakukan registrasi surat keluar.
+   Data yang diinput:
+   - Nomor surat awal / nomor agenda jika diperlukan
+   - Tujuan surat
+   - Perihal
+
+   Status awal:
+   draft
+
+2. Staff/Bidang Awal klik tombol Ajukan.
+   Surat masuk ke dashboard Koordinator Bidang.
+
+   Status berubah menjadi:
+   diajukan
+
+3. Koordinator Bidang menelaah surat.
+   Jika setuju, Koordinator klik Setujui.
+
+   Status berubah menjadi:
+   disetujui_koordinator
+
+   Setelah itu surat otomatis muncul di dashboard Pimpinan.
+
+4. Pimpinan menelaah surat.
+   Jika setuju, Pimpinan klik Setujui & Beri TTE.
+
+   Sistem melakukan proses otomatis:
+   - Generate nomor surat resmi
+   - Generate kode TTE
+   - Generate QR Code verifikasi
+   - Generate PDF final
+   - Menyimpan file final ke storage
+   - Mengubah status surat menjadi resmi
+
+5. Surat kembali muncul di dashboard Staff/Bidang Awal.
+   Tombol Unduh yang sebelumnya disable akan aktif.
+
+6. Staff mengunduh surat final.
+   Setelah itu surat dapat diterbitkan atau diarsipkan sesuai kebutuhan sistem.
+
+
+5. Status Surat Keluar yang Disarankan
+--------------------------------------
+Gunakan status lowercase dan underscore agar aman untuk query Laravel.
+
+Status yang disarankan:
+
+draft
+- Surat baru diregistrasi oleh staff/bidang awal.
+- Tombol Ajukan aktif.
+- Tombol Unduh disable.
+
+diajukan
+- Surat sudah diajukan ke Koordinator Bidang.
+- Menunggu persetujuan Koordinator.
+- Tombol Unduh masih disable.
+
+disetujui_koordinator
+- Surat sudah disetujui Koordinator Bidang.
+- Surat masuk ke dashboard Pimpinan.
+- Tombol Unduh masih disable.
+
+resmi
+- Surat sudah disetujui Pimpinan.
+- Nomor surat resmi dan TTE sudah dibuat.
+- PDF final sudah digenerate.
+- Tombol Unduh aktif.
+
+diterbitkan
+- Surat sudah selesai diproses dan diterbitkan.
+- Tetap bisa diunduh dari riwayat.
+
+Opsional:
+revisi_koordinator
+- Surat dikembalikan oleh Koordinator untuk diperbaiki.
+
+revisi_pimpinan
+- Surat dikembalikan oleh Pimpinan untuk diperbaiki.
+
+
+6. Struktur Data yang Dibutuhkan
+--------------------------------
+Tabel surat_keluar sebaiknya memiliki field berikut:
+
+id
+creator_id
+bidang_id
+pic_user_id
+pimpinan_id
+no_surat
+no_surat_resmi
+tujuan_surat
+perihal
+file_draft
+file_final
+tte_code
+catatan_pic
+catatan_pimpinan
+approved_koordinator_at
+approved_pimpinan_at
+status
+created_at
+updated_at
+
+Penjelasan field penting:
+
+creator_id
+- User yang membuat atau meregistrasi surat keluar.
+
+bidang_id
+- Bidang asal pembuat surat.
+
+pic_user_id
+- Koordinator/PIC yang menyetujui surat pada tingkat bidang.
+
+pimpinan_id
+- Pimpinan yang menyetujui dan memberi TTE.
+
+no_surat
+- Nomor surat awal jika diperlukan pada tahap registrasi.
+
+no_surat_resmi
+- Nomor surat resmi yang digenerate setelah Pimpinan menyetujui surat.
+
+file_final
+- Path file PDF final hasil generate Dompdf.
+
+tte_code
+- Kode unik TTE untuk verifikasi surat.
+
+approved_koordinator_at
+- Waktu surat disetujui Koordinator.
+
+approved_pimpinan_at
+- Waktu surat disetujui Pimpinan dan diberi TTE.
+
+status
+- Posisi surat dalam workflow.
+
+
+7. Cara Generate Nomor Surat Resmi
+----------------------------------
+Nomor surat resmi bisa dibuat otomatis saat Pimpinan klik Setujui & Beri TTE.
+
+Contoh format:
+001/DISDIKBUD/2026
+002/DISDIKBUD/2026
+003/DISDIKBUD/2026
+
+Contoh logika:
+$noUrut = SuratKeluar::whereYear('created_at', now()->year)->count() + 1;
+
+$noSuratResmi = str_pad($noUrut, 3, '0', STR_PAD_LEFT)
+    . '/DISDIKBUD/'
+    . now()->format('Y');
+
+Catatan:
+Untuk sistem yang lebih rapi, nomor urut sebaiknya dihitung berdasarkan jumlah surat yang sudah resmi pada tahun berjalan, bukan semua surat draft.
+
+
+8. Cara Generate Kode TTE
+-------------------------
+Kode TTE adalah kode unik yang digunakan sebagai identitas verifikasi dokumen.
+
+Contoh format:
+SIMSURAT-TTE-2026-00001
+
+Contoh logika:
+$tteCode = 'SIMSURAT-TTE-' . now()->year . '-' . str_pad(
+    $surat->id,
+    5,
+    '0',
+    STR_PAD_LEFT
+);
+
+Kode ini disimpan ke field:
+tte_code
+
+
+9. Cara Generate QR Code
+------------------------
+QR Code sebaiknya berisi URL verifikasi dokumen.
+
+Contoh URL:
+/verifikasi-surat/SIMSURAT-TTE-2026-00001
+
+Contoh kode:
+$urlVerifikasi = url('/verifikasi-surat/' . $surat->tte_code);
+$qrCode = QrCode::size(100)->generate($urlVerifikasi);
+
+Saat QR Code dipindai, pengguna diarahkan ke halaman verifikasi.
+
+Halaman verifikasi menampilkan:
+- Status dokumen valid atau tidak
+- Nomor surat resmi
+- Tujuan surat
+- Perihal
+- Nama pimpinan penandatangan
+- Tanggal TTE
+
+
+10. Cara Generate PDF Final
+---------------------------
+PDF final dibuat menggunakan Dompdf dari Blade view.
+
+Contoh controller:
+$pdf = Pdf::loadView('pdf.surat-keluar', [
+    'surat' => $surat,
+    'qrCode' => $qrCode,
+]);
+
+$fileName = 'surat_keluar/final/surat-' . $surat->id . '.pdf';
+$pdf->save(storage_path('app/public/' . $fileName));
+
+$surat->update([
+    'file_final' => $fileName,
+]);
+
+
+11. Contoh Tampilan TTE di PDF
+------------------------------
+Pada Blade PDF, bagian TTE bisa dibuat seperti ini:
+
+Dikeluarkan di : KARAWANG
+Pada Tanggal   : 02 Januari 2026
+
+KEPALA DINAS PENDIDIKAN DAN
+KEBUDAYAAN KABUPATEN KARAWANG
+
+[ Kotak TTE ]
+Ditandatangani secara elektronik oleh:
+Nama Pimpinan
+Jabatan Pimpinan
+
+[ QR Code ]
+Dokumen ini ditandatangani secara elektronik melalui SimSurat.
+Dokumen ini dapat diverifikasi dengan memindai QR Code.
+
+
+12. Contoh Blade PDF Sederhana
+------------------------------
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Surat Keluar</title>
+    <style>
+        body {
+            font-family: DejaVu Sans, sans-serif;
+            font-size: 12px;
+        }
+
+        .tte-box {
+            border: 1px solid #000;
+            padding: 10px;
+            width: 260px;
+            margin-top: 10px;
+        }
+
+        .qr-section {
+            margin-top: 30px;
+        }
+    </style>
+</head>
+<body>
+    <h3>Surat Keluar</h3>
+
+    <p>No Surat: {{ $surat->no_surat_resmi }}</p>
+    <p>Tujuan: {{ $surat->tujuan_surat }}</p>
+    <p>Perihal: {{ $surat->perihal }}</p>
+
+    <br><br>
+
+    <p>Dikeluarkan di : KARAWANG</p>
+    <p>Pada Tanggal   : {{ now()->translatedFormat('d F Y') }}</p>
+
+    <strong>
+        KEPALA DINAS PENDIDIKAN DAN<br>
+        KEBUDAYAAN KABUPATEN KARAWANG
+    </strong>
+
+    <div class="tte-box">
+        <p>Ditandatangani secara elektronik oleh:</p>
+        <strong>{{ $surat->pimpinan->name }}</strong>
+        <p>{{ $surat->pimpinan->jabatan }}</p>
+    </div>
+
+    <div class="qr-section">
+        {!! $qrCode !!}
+        <p>Dokumen ini dapat diverifikasi melalui QR Code.</p>
+    </div>
+</body>
+</html>
+
+
+13. Alur Tombol di Dashboard
+----------------------------
+Dashboard Staff/Bidang Awal:
+Kolom tabel:
+No | No. Surat | Tujuan | Perihal | Status | Aksi
+
+Aksi berdasarkan status:
+
+draft
+- Tombol Ajukan aktif
+- Tombol Unduh disable
+
+diajukan
+- Tampilkan teks: Menunggu Koordinator
+- Tombol Unduh disable
+
+disetujui_koordinator
+- Tampilkan teks: Menunggu Pimpinan
+- Tombol Unduh disable
+
+resmi
+- Tombol Unduh aktif
+- Tombol Terbitkan bisa ditampilkan jika diperlukan
+
+diterbitkan
+- Tombol Unduh aktif di riwayat
+
+Dashboard Koordinator:
+Menampilkan surat dengan status:
+diajukan
+
+Aksi:
+- Setujui
+- Revisi jika dibutuhkan
+
+Jika klik Setujui:
+status berubah menjadi disetujui_koordinator
+pic_user_id diisi auth()->id()
+approved_koordinator_at diisi now()
+
+Dashboard Pimpinan:
+Menampilkan surat dengan status:
+disetujui_koordinator
+
+Aksi:
+- Setujui & Beri TTE
+- Revisi jika dibutuhkan
+
+Jika klik Setujui & Beri TTE:
+status berubah menjadi resmi
+pimpinan_id diisi auth()->id()
+approved_pimpinan_at diisi now()
+no_surat_resmi digenerate
+tte_code digenerate
+file_final digenerate
+
+
+14. Catatan Akademik
+--------------------
+Untuk laporan tugas, fitur ini dapat dijelaskan seperti berikut:
+
+Fitur TTE pada SimSurat merupakan simulasi tanda tangan elektronik internal yang menghasilkan kode TTE dan QR Code verifikasi pada dokumen surat keluar. QR Code digunakan untuk mengecek validitas dokumen melalui halaman verifikasi sistem. Implementasi ini bertujuan untuk menggambarkan proses digitalisasi persetujuan surat keluar. Untuk penerapan resmi pada instansi pemerintahan, sistem perlu diintegrasikan dengan penyelenggara sertifikat elektronik resmi seperti BSrE/PSrE.
+
+
+15. Kesimpulan
+--------------
+Fitur TTE SimSurat bekerja dengan menggabungkan:
+
+1. Approval workflow
+   Staff/Bidang Awal -> Koordinator -> Pimpinan
+
+2. Generate nomor surat resmi
+   Nomor dibuat saat pimpinan menyetujui surat.
+
+3. Generate kode TTE
+   Kode unik disimpan ke database untuk verifikasi.
+
+4. Generate QR Code
+   QR Code berisi URL verifikasi dokumen.
+
+5. Generate PDF final
+   Dompdf membuat PDF final yang berisi data surat, TTE, dan QR Code.
+
+6. Unduh surat final
+   Tombol unduh aktif setelah status surat menjadi resmi.
