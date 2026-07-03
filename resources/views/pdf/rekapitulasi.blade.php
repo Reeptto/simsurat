@@ -31,7 +31,7 @@
         <tr>
             <td style="width: 15%; text-align: left;">
                 @php
-                    $logoLeft = public_path('images/disdikbud.webp');
+                    $logoLeft = public_path('images/karawang.png');
                     $logoLeftData = '';
                     if (file_exists($logoLeft)) {
                         $logoLeftData = base64_encode(file_get_contents($logoLeft));
@@ -49,7 +49,7 @@
             </td>
             <td style="width: 15%; text-align: right;">
                 @php
-                    $logoRight = public_path('images/karawang.png');
+                    $logoRight = public_path('images/disdikbud.webp');
                     $logoRightData = '';
                     if (file_exists($logoRight)) {
                         $logoRightData = base64_encode(file_get_contents($logoRight));

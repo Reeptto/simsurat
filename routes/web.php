@@ -89,19 +89,17 @@ Route::middleware('auth')->group(function () {
     // Surat Keluar Bidang
     Route::prefix('surat-keluar-bidang')->name('surat-keluar-bidang.')->group(function () {
         Route::get('/', [BidangSuratKeluarController::class, 'index'])->name('index');
-        Route::get('/create', [BidangSuratKeluarController::class, 'create'])->name('create');
-        Route::post('/', [BidangSuratKeluarController::class, 'store'])->name('store');
         
         // Route baru untuk mode upload
         Route::get('/upload/create', [BidangSuratKeluarController::class, 'createUpload'])->name('upload.create');
         Route::post('/upload/reserve-number', [BidangSuratKeluarController::class, 'reserveUploadNumber'])->name('upload.reserve-number');
         Route::get('/{id}/upload/edit', [BidangSuratKeluarController::class, 'editUpload'])->name('upload.edit');
         Route::put('/{id}/upload', [BidangSuratKeluarController::class, 'updateUpload'])->name('upload.update');
+        Route::get('/{id}/stamp-layout', [BidangSuratKeluarController::class, 'stampLayout'])->name('stamp-layout');
+        Route::put('/{id}/stamp-layout', [BidangSuratKeluarController::class, 'updateStampLayout'])->name('stamp-layout.update');
         Route::post('/{id}/batal', [BidangSuratKeluarController::class, 'batal'])->name('batal');
 
         Route::get('/{id}', [BidangSuratKeluarController::class, 'show'])->name('show');
-        Route::get('/{id}/edit', [BidangSuratKeluarController::class, 'edit'])->name('edit');
-        Route::put('/{id}', [BidangSuratKeluarController::class, 'update'])->name('update');
         Route::post('/{id}/ajukan', [BidangSuratKeluarController::class, 'ajukan'])->name('ajukan');
         Route::post('/{id}/setujui-koordinator', [BidangSuratKeluarController::class, 'setujuiKoordinator'])->name('setujui-koordinator');
         Route::post('/{id}/revisi-koordinator', [BidangSuratKeluarController::class, 'revisiKoordinator'])->name('revisi-koordinator');

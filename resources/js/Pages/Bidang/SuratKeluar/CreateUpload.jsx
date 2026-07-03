@@ -10,7 +10,28 @@ export default function CreateUpload({ auth, klasifikasiSurat, bidangList }) {
         perihal: "",
         tanggal_surat: new Date().toISOString().split('T')[0],
         sifat_surat: "Biasa",
+        asal_surat_kode: "",
+        asal_surat_nama: "",
+        asal_surat_tipe: "",
     });
+
+    const getAsalSuratOptions = () => {
+        let selectedBidang = null;
+        if (auth.user.role === 'Staff' || auth.user.role === 'Koordinator Bidang') {
+            selectedBidang = auth.user.bidang;
+        } else if (data.bidang_id) {
+            selectedBidang = bidangList?.find(b => b.id == data.bidang_id);
+        }
+
+        if (!selectedBidang) return [];
+
+        return [
+            { label: selectedBidang.kode_bidang, value: selectedBidang.kode_bidang, nama: selectedBidang.nama_bidang, tipe: "bidang" },
+            { label: "Disdikbud", value: "Disdikbud", nama: "Dinas Pendidikan dan Kebudayaan", tipe: "dinas" }
+        ];
+    };
+
+    const asalSuratOptions = getAsalSuratOptions();
 
     const submit = (e) => {
         e.preventDefault();
@@ -37,7 +58,7 @@ export default function CreateUpload({ auth, klasifikasiSurat, bidangList }) {
 
                 <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
                     <form onSubmit={submit} className="space-y-4">
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className={`grid grid-cols-1 ${bidangList ? 'md:grid-cols-3' : 'md:grid-cols-2'} gap-4`}>
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-1">Klasifikasi Surat</label>
                                 <select 
@@ -59,7 +80,13 @@ export default function CreateUpload({ auth, klasifikasiSurat, bidangList }) {
                                     <label className="block text-sm font-medium text-gray-700 mb-1">Bidang</label>
                                     <select 
                                         value={data.bidang_id} 
-                                        onChange={(e) => setData("bidang_id", e.target.value)}
+                                        onChange={(e) => setData(d => ({
+                                            ...d,
+                                            bidang_id: e.target.value,
+                                            asal_surat_kode: "",
+                                            asal_surat_nama: "",
+                                            asal_surat_tipe: ""
+                                        }))}
                                         className="w-full rounded-xl border-gray-300 focus:ring-blue-500 focus:border-blue-500"
                                         required
                                     >
@@ -71,6 +98,41 @@ export default function CreateUpload({ auth, klasifikasiSurat, bidangList }) {
                                     {errors.bidang_id && <div className="text-red-500 text-xs mt-1">{errors.bidang_id}</div>}
                                 </div>
                             )}
+
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">Asal Surat</label>
+                                <select 
+                                    value={data.asal_surat_kode} 
+                                    onChange={(e) => {
+                                        const val = e.target.value;
+                                        const opt = asalSuratOptions.find(o => o.value === val);
+                                        if (opt) {
+                                            setData(d => ({
+                                                ...d,
+                                                asal_surat_kode: opt.value,
+                                                asal_surat_nama: opt.nama,
+                                                asal_surat_tipe: opt.tipe
+                                            }));
+                                        } else {
+                                            setData(d => ({
+                                                ...d,
+                                                asal_surat_kode: "",
+                                                asal_surat_nama: "",
+                                                asal_surat_tipe: ""
+                                            }));
+                                        }
+                                    }}
+                                    className="w-full rounded-xl border-gray-300 focus:ring-blue-500 focus:border-blue-500"
+                                    required
+                                    disabled={asalSuratOptions.length === 0}
+                                >
+                                    <option value="">-- Pilih Asal Surat --</option>
+                                    {asalSuratOptions.map(o => (
+                                        <option key={o.value} value={o.value}>{o.label}</option>
+                                    ))}
+                                </select>
+                                {errors.asal_surat_kode && <div className="text-red-500 text-xs mt-1">{errors.asal_surat_kode}</div>}
+                            </div>
                         </div>
 
                         <div>

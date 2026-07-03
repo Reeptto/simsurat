@@ -328,7 +328,7 @@ export default function AdminLayout({ children }) {
                                 </div>
                                 <div className={`w-10 h-10 rounded-xl p-0.5 border-2 transition-all duration-200 ${profileOpen ? 'border-[#0f5f85] scale-105 shadow-lg shadow-blue-100' : 'border-blue-50 group-hover:border-blue-200'}`}>
                                     <img
-                                        src={user?.profile_photo ? `/storage/profile-photos/${user.profile_photo}` : `-`}
+                                        src={user?.profile_photo ? `/storage/profile-photos/${user.profile_photo}` : `https://www.gravatar.com/avatar/00000000000000000000000000000000?d=mp&f=y`}
                                         alt="User Profile"
                                         className="w-full h-full rounded-lg object-cover"
                                     />

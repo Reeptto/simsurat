@@ -164,15 +164,6 @@ export default function Index({ auth, suratKeluar = [], filters = {} }) {
                                 Upload Surat
                             </Link>
                         )}
-                        {(auth.user.role === 'Staff' || auth.user.role === 'Admin' || auth.user.role === 'Super Admin') && (
-                            <Link
-                                href={route('surat-keluar-bidang.create')}
-                                className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg transition shadow-sm font-semibold"
-                            >
-                                <Plus size={18} />
-                                Buat Surat Baru
-                            </Link>
-                        )}
                     </div>
                 </div>
 
@@ -282,7 +273,12 @@ export default function Index({ auth, suratKeluar = [], filters = {} }) {
                                                 <div className="text-gray-500 text-xs truncate max-w-xs">{surat.perihal}</div>
                                             </td>
                                             <td className="px-6 py-4 text-gray-600">
-                                                {surat.bidang?.nama_bidang || '-'}
+                                                <div>{surat.bidang?.nama_bidang || '-'}</div>
+                                                {surat.asal_surat_kode && (
+                                                    <div className="text-[10px] text-gray-400 mt-1 font-semibold">
+                                                        Asal: {surat.asal_surat_kode}
+                                                    </div>
+                                                )}
                                             </td>
                                             <td className="px-6 py-4 text-center">
                                                 <span className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${getStatusBadge(surat.status)}`}>
@@ -312,13 +308,23 @@ export default function Index({ auth, suratKeluar = [], filters = {} }) {
 
                                                     {/* Ajukan Action */}
                                                     {(surat.status === 'draft' || surat.status === 'revisi') && (surat.creator_id === auth.user.id || auth.user.role === 'Admin' || auth.user.role === 'Super Admin') && (
-                                                        <button
-                                                            onClick={() => handleAjukan(surat.id)}
-                                                            className="p-2 bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white rounded-lg transition"
-                                                            title="Ajukan Surat"
-                                                        >
-                                                            <Send size={16} />
-                                                        </button>
+                                                        surat.metode_pembuatan === 'upload' ? (
+                                                            <Link
+                                                                href={route('surat-keluar-bidang.stamp-layout', surat.id)}
+                                                                className="p-2 bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white rounded-lg transition flex items-center justify-center"
+                                                                title="Atur Posisi TTE & Ajukan"
+                                                            >
+                                                                <Send size={16} />
+                                                            </Link>
+                                                        ) : (
+                                                            <button
+                                                                onClick={() => handleAjukan(surat.id)}
+                                                                className="p-2 bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white rounded-lg transition"
+                                                                title="Ajukan Surat"
+                                                            >
+                                                                <Send size={16} />
+                                                            </button>
+                                                        )
                                                     )}
 
                                                     {/* Koordinator Approval Action */}
