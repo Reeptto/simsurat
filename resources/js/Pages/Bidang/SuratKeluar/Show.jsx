@@ -227,6 +227,12 @@ export default function Show({ auth, surat }) {
                                         <p className="text-gray-400">Metode Pembuatan</p>
                                         <p className="font-semibold text-gray-800">{surat.metode_pembuatan === 'upload' ? 'Upload Surat' : 'Form Sistem'}</p>
                                     </div>
+                                    {surat.asal_surat_kode && (
+                                        <div className="space-y-1">
+                                            <p className="text-gray-400">Asal Surat</p>
+                                            <p className="font-semibold text-gray-800">{surat.asal_surat_kode} ({surat.asal_surat_nama})</p>
+                                        </div>
+                                    )}
                                     <div className="space-y-1">
                                         <p className="text-gray-400">Tujuan Surat</p>
                                         <p className="font-semibold text-gray-800">{surat.tujuan_surat}</p>
@@ -301,6 +307,19 @@ export default function Show({ auth, surat }) {
                                         <p className="text-[10px] text-gray-500">{surat.bidang?.nama_bidang}</p>
                                     </div>
                                 </div>
+
+                                {surat.asal_surat_kode && (
+                                    <div className="flex gap-3">
+                                        <div className="p-2 bg-indigo-50 text-indigo-600 rounded-lg h-fit">
+                                            <MapPin size={18} />
+                                        </div>
+                                        <div>
+                                            <p className="text-xs text-gray-400">Asal Surat</p>
+                                            <p className="text-sm font-semibold text-gray-800">{surat.asal_surat_kode}</p>
+                                            <p className="text-[10px] text-gray-500">{surat.asal_surat_nama}</p>
+                                        </div>
+                                    </div>
+                                )}
 
                                 <div className="flex gap-3">
                                     <div className="p-2 bg-orange-50 text-orange-600 rounded-lg h-fit">

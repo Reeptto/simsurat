@@ -68,6 +68,10 @@ export default function EditUpload({ auth, surat }) {
                                 </div>
                             </div>
                             <div>
+                                <label className="text-xs text-gray-500 font-bold uppercase">Asal Surat</label>
+                                <div className="text-gray-800 font-semibold">{surat.asal_surat_kode ? `${surat.asal_surat_kode} (${surat.asal_surat_nama})` : '-'}</div>
+                            </div>
+                            <div>
                                 <label className="text-xs text-gray-500 font-bold uppercase">Perihal</label>
                                 <div className="text-gray-800">{surat.perihal}</div>
                             </div>
@@ -109,22 +113,37 @@ export default function EditUpload({ auth, surat }) {
                         />
                         {errors.file_surat && <div className="text-red-500 text-xs">{errors.file_surat}</div>}
                         
-                        <div className="flex gap-3">
-                            <button type="submit" className="bg-indigo-600 text-white px-4 py-2 rounded-lg font-semibold" disabled={processing}>
+                        <div className="flex flex-wrap gap-3">
+                            <button type="submit" className="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg font-semibold" disabled={processing}>
                                 Simpan Upload
                             </button>
                             
                             {surat.file_surat_upload && (
-                                <button type="button" onClick={handleAjukan} className="bg-blue-600 text-white px-4 py-2 rounded-lg font-semibold flex items-center gap-2">
-                                    <Send size={16}/> Ajukan
-                                </button>
+                                <>
+                                    <Link 
+                                        href={route('surat-keluar-bidang.stamp-layout', surat.id)} 
+                                        className="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-lg font-semibold flex items-center gap-2"
+                                    >
+                                        Atur Posisi TTE/QR
+                                    </Link>
+                                    
+                                    <button 
+                                        type="button" 
+                                        onClick={handleAjukan} 
+                                        disabled={!surat.stamp_positions}
+                                        className={`px-4 py-2 rounded-lg font-semibold flex items-center gap-2 text-white ${surat.stamp_positions ? 'bg-blue-600 hover:bg-blue-700' : 'bg-gray-400 cursor-not-allowed'}`}
+                                        title={!surat.stamp_positions ? "Harap atur posisi TTE/QR terlebih dahulu" : ""}
+                                    >
+                                        <Send size={16}/> Ajukan
+                                    </button>
+                                </>
                             )}
 
-                            <button type="button" onClick={handleBatal} className="bg-red-600 text-white px-4 py-2 rounded-lg font-semibold flex items-center gap-2">
+                            <button type="button" onClick={handleBatal} className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg font-semibold flex items-center gap-2">
                                 <Trash2 size={16}/> Batalkan
                             </button>
                             
-                            <Link href={route('surat-keluar-bidang.index')} className="text-gray-600 px-4 py-2">Kembali</Link>
+                            <Link href={route('surat-keluar-bidang.index')} className="text-gray-600 hover:text-gray-800 px-4 py-2 font-medium">Kembali</Link>
                         </div>
                     </form>
                 </div>

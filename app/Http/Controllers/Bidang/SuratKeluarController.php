@@ -6,7 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Bidang;
 use App\Models\KlasifikasiSurat;
 use App\Models\SuratKeluar;
-use App\Services\SuratPdfService;
+use App\Services\SuratKeluarPdfService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -88,6 +88,8 @@ class SuratKeluarController extends Controller
             'perihal' => 'required|string',
             'tanggal_surat' => 'nullable|date',
             'sifat_surat' => 'nullable|string',
+            'asal_surat_kode' => 'required|string',
+            'asal_surat_tipe' => 'required|string|in:bidang,dinas',
         ];
         if (in_array(auth()->user()->role, ['Admin', 'Super Admin'])) {
             $rules['bidang_id'] = 'required|exists:bidang,id';
@@ -97,6 +99,22 @@ class SuratKeluarController extends Controller
         $bidangId = auth()->user()->bidang_id;
         if (in_array(auth()->user()->role, ['Admin', 'Super Admin'])) {
             $bidangId = $request->bidang_id;
+        }
+
+        // Ambil data bidang pembuat surat
+        $bidang = Bidang::findOrFail($bidangId);
+
+        // Validasi kesesuaian asal_surat_kode
+        if ($request->asal_surat_tipe === 'bidang') {
+            if ($request->asal_surat_kode !== $bidang->kode_bidang) {
+                return back()->withErrors(['asal_surat_kode' => 'Asal surat kode harus sesuai dengan kode bidang pembuat surat.']);
+            }
+            $asalSuratNama = $bidang->nama_bidang;
+        } else {
+            if ($request->asal_surat_kode !== 'Disdikbud') {
+                return back()->withErrors(['asal_surat_kode' => 'Asal surat kode untuk tipe dinas harus Disdikbud.']);
+            }
+            $asalSuratNama = 'Dinas Pendidikan dan Kebudayaan';
         }
 
         $surat = SuratKeluar::create([
@@ -112,6 +130,9 @@ class SuratKeluarController extends Controller
             'perihal' => $request->perihal,
             'tanggal_surat' => $request->tanggal_surat,
             'sifat_surat' => $request->sifat_surat,
+            'asal_surat_kode' => $request->asal_surat_kode,
+            'asal_surat_nama' => $asalSuratNama,
+            'asal_surat_tipe' => $request->asal_surat_tipe,
         ]);
 
         try {
@@ -182,71 +203,7 @@ class SuratKeluarController extends Controller
     // --- Akhir Upload Surat ---
 
 
-    public function create()
-    {
-        // Only Staff can create
-        if (auth()->user()->role !== 'Staff' && !in_array(auth()->user()->role, ['Admin', 'Super Admin'])) {
-            abort(403, 'Hanya Staff yang dapat membuat surat baru.');
-        }
 
-        $klasifikasiSurat = KlasifikasiSurat::where('is_active', true)->orderBy('kode')->get();
-        $bidang = null;
-        
-        if (in_array(auth()->user()->role, ['Admin', 'Super Admin'])) {
-            $bidang = Bidang::all();
-        }
-
-        return Inertia::render('Bidang/SuratKeluar/Create', [
-            'klasifikasiSurat' => $klasifikasiSurat,
-            'bidangList' => $bidang,
-        ]);
-    }
-
-    public function store(Request $request)
-    {
-        $request->validate([
-            'klasifikasi_surat_id' => 'required|exists:klasifikasi_surat,id',
-            'bidang_id' => 'nullable|exists:bidang,id',
-            'asal_surat' => 'required|string',
-            'tujuan_surat' => 'required|string|max:255',
-            'alamat_tujuan' => 'nullable|string',
-            'perihal' => 'required|string|max:255',
-            'tanggal_surat' => 'nullable|date',
-            'sifat_surat' => 'nullable|string',
-            'nomor_lampiran' => 'nullable|string',
-            'salam_pembuka' => 'nullable|string',
-            'isi_surat' => 'required|string',
-            'salam_penutup' => 'nullable|string',
-            'tembusan' => 'nullable|string',
-        ]);
-
-        $user = auth()->user();
-        $bidangId = $user->bidang_id;
-
-        if (in_array($user->role, ['Admin', 'Super Admin']) && $request->bidang_id) {
-            $bidangId = $request->bidang_id;
-        }
-
-        SuratKeluar::create([
-            'creator_id' => $user->id,
-            'bidang_id' => $bidangId,
-            'asal_surat' => $request->asal_surat,
-            'klasifikasi_surat_id' => $request->klasifikasi_surat_id,
-            'tujuan_surat' => $request->tujuan_surat,
-            'alamat_tujuan' => $request->alamat_tujuan,
-            'perihal' => $request->perihal,
-            'tanggal_surat' => $request->tanggal_surat,
-            'sifat_surat' => $request->sifat_surat,
-            'nomor_lampiran' => $request->nomor_lampiran,
-            'salam_pembuka' => $request->salam_pembuka ?? 'Assalamualaikum Wr. Wb,',
-            'isi_surat' => $request->isi_surat,
-            'salam_penutup' => $request->salam_penutup ?? 'Demikian surat ini disampaikan, atas perhatian dan kerja samanya kami ucapkan terima kasih.',
-            'tembusan' => $request->tembusan,
-            'status' => 'draft',
-        ]);
-
-        return redirect()->route('surat-keluar-bidang.index')->with('success', 'Draft surat keluar berhasil dibuat.');
-    }
 
     public function show($id)
     {
@@ -265,84 +222,6 @@ class SuratKeluarController extends Controller
         ]);
     }
 
-    public function edit($id)
-    {
-        $surat = SuratKeluar::findOrFail($id);
-
-        if (!in_array($surat->status, ['draft', 'revisi'])) {
-            return back()->withErrors(['error' => 'Surat yang sudah diproses tidak dapat diedit.']);
-        }
-
-        if (auth()->user()->role === 'Staff' && $surat->creator_id !== auth()->id()) {
-            abort(403);
-        }
-
-        $klasifikasiSurat = KlasifikasiSurat::where('is_active', true)->orderBy('kode')->get();
-        $bidang = null;
-        
-        if (in_array(auth()->user()->role, ['Admin', 'Super Admin'])) {
-            $bidang = Bidang::all();
-        }
-
-        return Inertia::render('Bidang/SuratKeluar/Edit', [
-            'surat' => $surat,
-            'klasifikasiSurat' => $klasifikasiSurat,
-            'bidangList' => $bidang,
-        ]);
-    }
-
-    public function update(Request $request, $id)
-    {
-        $surat = SuratKeluar::findOrFail($id);
-
-        if (!in_array($surat->status, ['draft', 'revisi'])) {
-            return back()->withErrors(['error' => 'Surat yang sudah diproses tidak dapat diupdate.']);
-        }
-
-        $request->validate([
-            'klasifikasi_surat_id' => 'required|exists:klasifikasi_surat,id',
-            'bidang_id' => 'nullable|exists:bidang,id',
-            'asal_surat' => 'required|string',
-            'tujuan_surat' => 'required|string|max:255',
-            'alamat_tujuan' => 'nullable|string',
-            'perihal' => 'required|string|max:255',
-            'tanggal_surat' => 'nullable|date',
-            'sifat_surat' => 'nullable|string',
-            'nomor_lampiran' => 'nullable|string',
-            'salam_pembuka' => 'nullable|string',
-            'isi_surat' => 'required|string',
-            'salam_penutup' => 'nullable|string',
-            'tembusan' => 'nullable|string',
-        ]);
-
-        $data = $request->only([
-            'klasifikasi_surat_id',
-            'asal_surat',
-            'tujuan_surat',
-            'alamat_tujuan',
-            'perihal',
-            'tanggal_surat',
-            'sifat_surat',
-            'nomor_lampiran',
-            'salam_pembuka',
-            'isi_surat',
-            'salam_penutup',
-            'tembusan',
-        ]);
-
-        if (in_array(auth()->user()->role, ['Admin', 'Super Admin']) && $request->bidang_id) {
-            $data['bidang_id'] = $request->bidang_id;
-        }
-
-        if ($surat->status === 'revisi') {
-            $data['status'] = 'draft';
-        }
-
-        $surat->update($data);
-
-        return redirect()->route('surat-keluar-bidang.index')->with('success', 'Surat keluar berhasil diperbarui.');
-    }
-
     public function ajukan($id)
     {
         $surat = SuratKeluar::findOrFail($id);
@@ -356,14 +235,20 @@ class SuratKeluarController extends Controller
         }
 
         if ($surat->metode_pembuatan === 'upload') {
-            if (!$surat->no_surat_resmi || !$surat->file_surat_upload) {
+            if (empty($surat->no_surat_resmi)) {
+                return back()->withErrors(['error' => 'Nomor surat belum di-reserve.']);
+            }
+            if (empty($surat->file_surat_upload)) {
                 return back()->withErrors(['error' => 'File surat wajib diupload sebelum diajukan.']);
+            }
+            if (empty($surat->stamp_positions) || $surat->stamp_mode !== 'manual') {
+                return back()->withErrors(['error' => 'Atur posisi TTE terlebih dahulu.']);
             }
         }
 
         $surat->update(['status' => 'diajukan']);
 
-        return back()->with('success', 'Surat berhasil diajukan.');
+        return redirect()->route('surat-keluar-bidang.index')->with('success', 'surat telah diajukan');
     }
 
     public function setujuiKoordinator(Request $request, $id)
@@ -421,7 +306,7 @@ class SuratKeluarController extends Controller
         return back()->with('success', 'Surat dikembalikan untuk revisi.');
     }
 
-    public function setujuiDanTTE(Request $request, $id, \App\Services\SuratPdfService $pdfService)
+    public function setujuiDanTTE(Request $request, $id, \App\Services\SuratKeluarPdfService $pdfService, \App\Services\NomorSuratService $nomorSuratService)
     {
         \Illuminate\Support\Facades\Log::info('Method setujuiDanTTE dipanggil untuk surat ID: ' . $id);
         
@@ -438,41 +323,26 @@ class SuratKeluarController extends Controller
             return back()->withErrors(['error' => 'Surat harus disetujui koordinator terlebih dahulu.']);
         }
 
+        if (empty($surat->no_surat_resmi)) {
+            return back()->withErrors(['error' => 'Nomor surat resmi kosong. Mode upload harus sudah me-reserve nomor.']);
+        }
+        if (empty($surat->file_surat_upload)) {
+            return back()->withErrors(['error' => 'File surat upload tidak ditemukan.']);
+        }
+        if (empty($surat->stamp_positions)) {
+            return back()->withErrors(['error' => 'Posisi TTE belum diatur. Silakan atur posisi terlebih dahulu sebelum diajukan/disetujui.']);
+        }
+
         try {
             DB::transaction(function () use ($surat, $pdfService, $request) {
                 \Illuminate\Support\Facades\Log::info('Memulai transaksi TTE');
-                // Generate TTE Code terlebih dahulu agar tersedia untuk PDF
-                $tteCode = 'TTE-SIMSURAT-' . now()->format('Ymd') . '-' . strtoupper(bin2hex(random_bytes(4)));
+                // Generate TTE Code jika belum ada
+                $tteCode = $surat->tte_code ?: 'TTE-SIMSURAT-' . now()->format('Ymd') . '-' . strtoupper(bin2hex(random_bytes(4)));
                 $surat->tte_code = $tteCode; // Assign sementara ke object untuk dipakai service
 
-                if ($surat->metode_pembuatan === 'form') {
-                    if ($surat->no_surat_resmi) {
-                        throw new \Exception('Nomor surat sudah dibuat.');
-                    }
-                    
-                    // Logic form: Generate nomor & PDF dari template
-                    $year = now()->year;
-                    $count = SuratKeluar::where('tahun_nomor', $year)
-                        ->whereNotNull('no_surat_resmi')
-                        ->count();
-                    $noUrut = $count + 1;
-                    $noUrutFormat = str_pad($noUrut, 3, '0', STR_PAD_LEFT);
-                    
-                    $suffix = $surat->bidang->kode_bidang;
-                    $noSuratResmi = $surat->klasifikasiSurat->kode . '/' . $noUrutFormat . '/' . $suffix;
-                    
-                    $surat->no_urut = $noUrut;
-                    $surat->no_surat_resmi = $noSuratResmi;
-                    
-                    $finalPath = $pdfService->generateFormPdf($surat);
-                } else {
-                    // Logic upload: Cek file & append halaman TTE
-                    if (!$surat->no_surat_resmi || !$surat->file_surat_upload) {
-                        throw new \Exception('File surat atau nomor surat tidak ditemukan.');
-                    }
-                    
-                    $finalPath = $pdfService->generateUploadFinalPdf($surat);
-                }
+                $surat->pimpinan_id = auth()->id();
+                $surat->load('pimpinan');
+                $finalPath = $pdfService->generateUploadFinalPdf($surat);
 
                 $surat->update([
                     'no_urut' => $surat->no_urut,
@@ -492,6 +362,46 @@ class SuratKeluarController extends Controller
             \Illuminate\Support\Facades\Log::error('Error pada setujuiDanTTE: ' . $e->getMessage());
             return back()->withErrors(['error' => 'Gagal memproses PDF: ' . $e->getMessage()]);
         }
+    }
+
+    public function stampLayout($id)
+    {
+        $surat = SuratKeluar::with(['bidang', 'klasifikasiSurat'])->findOrFail($id);
+
+        if ($surat->creator_id !== auth()->id() && !in_array(auth()->user()->role, ['Admin', 'Super Admin'])) {
+            abort(403);
+        }
+
+        return Inertia::render('Bidang/SuratKeluar/StampLayout', [
+            'surat' => $surat
+        ]);
+    }
+
+    public function updateStampLayout(Request $request, $id)
+    {
+        $surat = SuratKeluar::findOrFail($id);
+
+        if ($surat->creator_id !== auth()->id() && !in_array(auth()->user()->role, ['Admin', 'Super Admin'])) {
+            abort(403);
+        }
+
+        $request->validate([
+            'stamp_positions' => 'required|array',
+            'stamp_positions.tte' => 'required|array',
+            'stamp_positions.tte.page' => 'required|integer',
+            'stamp_positions.tte.x_percent' => 'required|numeric',
+            'stamp_positions.tte.y_percent' => 'required|numeric',
+            'stamp_positions.tte.width_percent' => 'required|numeric',
+            'stamp_positions.tte.height_percent' => 'required|numeric',
+        ]);
+
+        $surat->update([
+            'stamp_mode' => 'manual',
+            'stamp_positions' => $request->stamp_positions
+        ]);
+
+        return redirect()->route('surat-keluar-bidang.upload.edit', $surat->id)
+            ->with('success', 'Posisi stamp berhasil disimpan.');
     }
 
     public function revisiPimpinan(Request $request, $id)
